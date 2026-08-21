@@ -1,0 +1,1051 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>柳氏花牌 · 上大人（一玩家 + 两 AI）</title>
+<style>
+  :root{
+    --felt:#0d4f3c; --felt2:#0a3f30; --felt3:#116048;
+    --gold:#e7c06b; --gold2:#b8893a;
+    --ink:#2b2416; --paper:#f6ecd7; --paper2:#efe2c6;
+    --red:#b3261e; --black:#1f1c16;
+    --text:#f3ead6; --dim:#b9c9b0;
+    --panel:rgba(0,0,0,.28); --line:rgba(255,255,255,.10);
+    --cw:58px; --ch:82px; --cf:30px;
+    --cws:44px; --chs:62px; --cfs:23px;
+    --cwt:30px; --cht:42px; --cft:17px;
+    --cbw:22px; --cbh:34px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{
+    font-family:"Microsoft YaHei","PingFang SC","Segoe UI",system-ui,sans-serif;
+    background:radial-gradient(circle at 50% -10%, #1a6a50 0%, var(--felt) 45%, var(--felt2) 100%);
+    color:var(--text); min-height:100vh; padding:16px;
+    display:flex; justify-content:center;
+  }
+  .wrap{width:100%;max-width:1180px;display:flex;flex-direction:column;gap:12px}
+
+  header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+  h1{font-size:1.6rem;letter-spacing:2px;color:var(--gold);font-weight:800;text-shadow:0 2px 0 rgba(0,0,0,.4)}
+  h1 small{font-size:.72rem;color:var(--dim);font-weight:500;letter-spacing:1px;display:block;margin-top:2px}
+  .topbtns{display:flex;gap:8px}
+  .btn{
+    background:linear-gradient(#f0d490,#d9ac58);color:#3a2a08;border:none;border-radius:8px;
+    padding:8px 16px;font-size:.92rem;font-weight:700;cursor:pointer;box-shadow:0 2px 0 rgba(0,0,0,.3);
+    transition:transform .05s,filter .15s;
+  }
+  .btn:hover{filter:brightness(1.06)}
+  .btn:active{transform:translateY(1px)}
+  .btn.ghost{background:var(--panel);color:var(--text);box-shadow:none;border:1px solid var(--line)}
+  .btn.pass{background:var(--panel);color:var(--dim);border:1px solid var(--line);box-shadow:none}
+  .btn.win{background:linear-gradient(#ff9d7a,#e2643a);color:#fff}
+
+  .table{display:flex;flex-direction:column;gap:10px}
+
+  .seat{
+    background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px;
+    display:flex;align-items:center;gap:12px;flex-wrap:wrap;
+  }
+  .seat.active{border-color:var(--gold);box-shadow:0 0 0 1px var(--gold) inset, 0 0 18px rgba(231,192,107,.25)}
+  .seat .name{font-weight:700;white-space:nowrap;min-width:86px}
+  .seat .tag{font-size:.7rem;color:var(--dim)}
+  .seat .info{color:var(--dim);font-size:.82rem;display:flex;flex-direction:column;gap:2px}
+  .turnmark{background:var(--gold);color:#3a2a08;font-size:.68rem;font-weight:800;border-radius:4px;padding:2px 6px}
+
+  .melds{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+  .meld{display:flex;flex-direction:column;align-items:center;gap:3px;background:rgba(255,255,255,.05);border-radius:8px;padding:4px 6px}
+  .meld .lbl{font-size:.62rem;color:var(--gold)}
+  .meld .cards{display:flex;gap:2px}
+
+  .handcount{display:flex;gap:3px;flex-wrap:wrap}
+  .handcount .back{width:var(--cbw);height:var(--cbh)}
+
+  .center{display:flex;align-items:center;justify-content:center;gap:34px;padding:10px 0}
+  .pile{display:flex;flex-direction:column;align-items:center;gap:8px}
+  .pile .cap{font-size:.72rem;color:var(--dim);letter-spacing:1px}
+  .pile .num{color:var(--gold);font-weight:800}
+  .discard-slot{min-width:calc(var(--cw)+6px);min-height:calc(var(--ch)+6px);display:flex;align-items:center;justify-content:center}
+
+  /* —— 牌面 —— */
+  .card{
+    position:relative;width:var(--cw);height:var(--ch);border-radius:7px;background:linear-gradient(160deg,#fdf6e4,#f3e7c8);
+    display:inline-flex;align-items:center;justify-content:center;font-size:var(--cf);font-weight:800;
+    box-shadow:0 2px 3px rgba(0,0,0,.35), inset 0 0 0 1px rgba(0,0,0,.08);user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;
+    font-family:"KaiTi","STKaiti","SimSun",serif;
+  }
+  .card.red{color:var(--red)}
+  .card.black{color:var(--black)}
+  .card.jing{box-shadow:0 2px 3px rgba(0,0,0,.35), inset 0 0 0 2px var(--gold);background:linear-gradient(160deg,#fff6dd,#f2e0ad)}
+  .card .jing-badge{
+    position:absolute;top:2px;right:3px;font-size:9px;font-style:normal;color:#fff;
+    background:var(--gold2);border-radius:3px;padding:0 3px;line-height:1.4;font-weight:700;
+  }
+  .card.small{width:var(--cws);height:var(--chs);font-size:var(--cfs)}
+  .card.tiny{width:var(--cwt);height:var(--cht);font-size:var(--cft)}
+  .card.back{
+    background:linear-gradient(160deg,#1c3a56,#12283d);color:transparent;
+    background-image:repeating-linear-gradient(45deg, rgba(255,255,255,.05) 0 6px, transparent 6px 12px);
+    box-shadow:inset 0 0 0 2px var(--gold2);
+  }
+  .card.back::after{content:"";position:absolute;inset:5px;border-radius:4px;border:1px solid var(--gold);opacity:.35}
+  .card.clickable{cursor:pointer;transition:transform .08s, box-shadow .12s}
+  .card.clickable:hover{transform:translateY(-7px);box-shadow:0 8px 8px rgba(0,0,0,.35)}
+  .card.clickable:active{transform:translateY(-2px)}
+
+  .me .hand{display:flex;gap:4px;flex-wrap:wrap;touch-action:pan-y}
+  .hand-toolbar{display:flex;align-items:center;gap:10px;margin-bottom:6px;font-size:.85rem;color:var(--dim)}
+  .hand-toolbar .btn.small{padding:4px 12px;font-size:.8rem}
+
+  .card.draggable{cursor:grab}
+  .card.draggable:active{cursor:grabbing}
+  .card.new{box-shadow:0 0 0 2px #7ee0a0, 0 6px 14px rgba(126,224,160,.55)}
+  .card .new-badge{
+    position:absolute;top:2px;left:3px;font-size:9px;font-style:normal;color:#fff;
+    background:#3aa76d;border-radius:3px;padding:0 3px;line-height:1.4;font-weight:700;
+  }
+
+  .diff-group{display:flex;align-items:center;gap:6px;font-size:.85rem;color:var(--dim);flex-wrap:wrap}
+  .diff-btn{background:var(--panel);color:var(--dim);border:1px solid var(--line);border-radius:8px;padding:6px 12px;font-size:.82rem;font-weight:700;cursor:pointer;transition:filter .15s}
+  .diff-btn:hover{filter:brightness(1.1)}
+  .diff-btn.active{background:linear-gradient(#f0d490,#d9ac58);color:#3a2a08;border-color:var(--gold)}
+
+  .actions{min-height:52px;display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap;padding:6px}
+  .status{text-align:center;font-size:.92rem;color:var(--dim);min-height:22px}
+  .status b{color:var(--gold)}
+
+  .log{
+    background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:8px 12px;
+    font-size:.8rem;color:var(--dim);max-height:96px;overflow-y:auto;line-height:1.5;
+  }
+  .log div b{color:var(--text)}
+
+  .rules{
+    background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px;
+    font-size:.85rem;line-height:1.7;color:var(--dim);
+  }
+  .rules h2{color:var(--gold);font-size:1rem;margin:10px 0 4px}
+  .rules h2:first-child{margin-top:0}
+  .rules table{border-collapse:collapse;margin:6px 0;width:100%}
+  .rules th,.rules td{border:1px solid var(--line);padding:4px 8px;text-align:center;font-size:.82rem}
+  .rules th{background:rgba(255,255,255,.05);color:var(--text)}
+  .rules .red{color:#ffb3a8}
+  .rules .jing{color:var(--gold)}
+  .rules b{color:var(--text)}
+
+  .overlay{
+    position:fixed;inset:0;background:rgba(0,0,0,.62);display:none;align-items:center;justify-content:center;z-index:50;
+  }
+  .overlay.show{display:flex}
+  .dialog{background:#20372d;border:1px solid var(--gold);border-radius:16px;padding:30px 40px;text-align:center;max-width:520px;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+  .dialog .big{font-size:2.4rem;color:var(--gold);font-weight:800;margin-bottom:6px}
+  .dialog .sub{color:var(--dim);margin-bottom:6px}
+  .dialog .hu{font-size:1.3rem;color:#ffb3a8;margin:12px 0}
+  .dialog .btn{margin-top:16px;font-size:1.05rem;padding:10px 28px}
+  .win-cards{display:flex;justify-content:center;gap:3px;flex-wrap:wrap;margin:10px 0}
+
+  /* —— 触摸拖拽 —— */
+  .card.dragover{box-shadow:0 0 0 2px #6ec6ff, 0 0 14px rgba(110,198,255,.6)}
+
+  /* —— 方向切换（右上角：竖屏 / 横屏）—— */
+  .orient{position:fixed;top:8px;right:8px;z-index:45;display:flex;background:rgba(0,0,0,.52);border:1px solid var(--line);border-radius:10px;overflow:hidden;box-shadow:0 2px 10px rgba(0,0,0,.45)}
+  .orient-btn{background:transparent;color:var(--dim);border:none;padding:7px 12px;font-size:.78rem;font-weight:700;cursor:pointer;white-space:nowrap}
+  .orient-btn.active{background:linear-gradient(#f0d490,#d9ac58);color:#3a2a08}
+  @media (min-width:601px){ header{padding-right:118px} }
+
+  /* —— 竖屏：卡片随屏宽自适应（手机紧凑、桌面舒展）—— */
+  body.mode-portrait{
+    --cw:clamp(38px,10vw,58px); --ch:calc(var(--cw)*1.414); --cf:calc(var(--cw)*0.52);
+    --cws:calc(var(--cw)*0.76); --chs:calc(var(--ch)*0.76); --cfs:calc(var(--cf)*0.76);
+    --cwt:calc(var(--cw)*0.52); --cht:calc(var(--ch)*0.52); --cft:calc(var(--cf)*0.52);
+    --cbw:calc(var(--cw)*0.38); --cbh:calc(var(--ch)*0.38);
+  }
+
+  /* —— 横屏：紧凑布局，尽量无需上下滑动 —— */
+  body.mode-landscape{
+    --cw:clamp(26px,3.4vw,42px); --ch:calc(var(--cw)*1.414); --cf:calc(var(--cw)*0.53);
+    --cws:calc(var(--cw)*0.76); --chs:calc(var(--ch)*0.76); --cfs:calc(var(--cf)*0.76);
+    --cwt:calc(var(--cw)*0.52); --cht:calc(var(--ch)*0.52); --cft:calc(var(--cf)*0.52);
+    --cbw:calc(var(--cw)*0.38); --cbh:calc(var(--ch)*0.38);
+    padding:6px;
+  }
+  body.mode-landscape .wrap{gap:4px;max-width:1500px}
+  body.mode-landscape header{gap:6px}
+  body.mode-landscape h1{font-size:1.04rem;letter-spacing:1px}
+  body.mode-landscape h1 small{font-size:.6rem}
+  body.mode-landscape .btn{padding:5px 10px;font-size:.8rem}
+  body.mode-landscape .diff-btn{padding:4px 8px;font-size:.72rem}
+  body.mode-landscape .seat{padding:3px 8px;gap:8px;border-radius:8px}
+  body.mode-landscape .seat .name{min-width:76px;font-size:.82rem}
+  body.mode-landscape .seat .info{font-size:.7rem}
+  body.mode-landscape .turnmark{font-size:.58rem}
+  body.mode-landscape .meld{gap:1px;padding:2px 4px}
+  body.mode-landscape .meld .lbl{font-size:.54rem}
+  body.mode-landscape .center{gap:18px;padding:2px 0}
+  body.mode-landscape .pile{gap:3px}
+  body.mode-landscape .pile .cap{font-size:.62rem}
+  body.mode-landscape .me .hand{gap:3px}
+  body.mode-landscape .hand-toolbar{font-size:.74rem;margin-bottom:3px}
+  body.mode-landscape .card .jing-badge, body.mode-landscape .card .new-badge{font-size:7px}
+  body.mode-landscape .status{font-size:.8rem;min-height:16px}
+  body.mode-landscape .actions{min-height:38px;gap:6px;padding:2px}
+  body.mode-landscape .log{max-height:28px;font-size:.7rem;padding:4px 8px;line-height:1.35}
+
+  /* —— 手机端（≤600px）紧凑适配 —— */
+  body{ -webkit-tap-highlight-color:transparent; touch-action:manipulation; }
+  @media (max-width:600px){
+    body{padding:8px}
+    .wrap{gap:6px}
+    header{gap:8px}
+    h1{font-size:1.14rem;letter-spacing:1px}
+    h1 small{font-size:.62rem}
+    .topbtns{gap:6px;width:100%}
+    .btn{padding:7px 11px;font-size:.84rem;border-radius:7px}
+    .diff-group{gap:4px;font-size:.78rem}
+    .diff-btn{padding:5px 9px;font-size:.74rem}
+    .card .jing-badge{font-size:8px}
+    .card .new-badge{font-size:8px}
+    .seat{padding:6px 8px;gap:6px;border-radius:10px}
+    .seat .name{min-width:56px;font-size:.86rem}
+    .seat .info{font-size:.72rem}
+    .turnmark{font-size:.6rem}
+    .meld{gap:2px;padding:3px 4px}
+    .meld .lbl{font-size:.56rem}
+    .center{gap:14px;padding:4px 0}
+    .pile .cap{font-size:.64rem}
+    .me .hand{gap:3px}
+    .hand-toolbar{font-size:.76rem;gap:8px;margin-bottom:4px}
+    .hand-toolbar .btn.small{padding:4px 10px;font-size:.74rem}
+    .status{font-size:.82rem;min-height:18px}
+    .actions{min-height:42px;gap:8px;padding:3px}
+    .log{max-height:56px;font-size:.72rem;padding:5px 8px;line-height:1.4}
+    .rules{font-size:.78rem;padding:10px 12px;line-height:1.6}
+    .rules h2{font-size:.92rem}
+    .rules th,.rules td{padding:3px 5px;font-size:.72rem}
+    .dialog{padding:22px 18px;max-width:92vw}
+    .dialog .big{font-size:1.7rem}
+    .dialog .hu{font-size:1.1rem}
+    .dialog .btn{margin-top:14px}
+  }
+</style>
+</head>
+<body class="mode-portrait">
+<div class="orient">
+  <button class="orient-btn active" id="orientP" onclick="setOrient('portrait')">竖屏</button>
+  <button class="orient-btn" id="orientL" onclick="setOrient('landscape')">横屏</button>
+</div>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>柳氏花牌 <small>上大人 · 一位玩家 vs 两家人机</small></h1>
+    </div>
+    <div class="topbtns">
+      <span class="diff-group">难度
+        <button class="diff-btn" id="diffeasy" onclick="setDifficulty('easy')">简单</button>
+        <button class="diff-btn" id="diffnormal" onclick="setDifficulty('normal')">正常</button>
+        <button class="diff-btn" id="diffhard" onclick="setDifficulty('hard')">困难</button>
+      </span>
+      <button class="btn ghost" onclick="toggleRules()">玩法说明</button>
+      <button class="btn" onclick="startGame()">新一局</button>
+    </div>
+  </header>
+
+  <div class="table">
+    <div class="seat" id="seat2"></div>
+    <div class="seat" id="seat1"></div>
+
+    <div class="center">
+      <div class="pile">
+        <div class="cap">牌山 <span class="num" id="deckCount">0</span> 张</div>
+        <div id="drawPile"></div>
+      </div>
+      <div class="pile">
+        <div class="cap">弃牌</div>
+        <div class="discard-slot" id="discardSlot"></div>
+      </div>
+    </div>
+
+    <div class="seat me" id="seat0">
+      <div class="name" style="color:var(--gold)">你（玩家）</div>
+      <div class="melds" id="myMelds"></div>
+    </div>
+    <div class="me">
+      <div class="hand-toolbar">你的手牌（可拖动整理）<button class="btn ghost small" onclick="sortHand()">一键整理</button></div>
+      <div class="hand" id="myHand"></div>
+    </div>
+
+    <div class="status" id="status">点击「新一局」开始。</div>
+    <div class="actions" id="actions"></div>
+  </div>
+
+  <div class="log" id="log"></div>
+
+  <div class="rules" id="rules" style="display:none">
+    <h2>牌具</h2>
+    <p>共 <b>110 张</b>：<b>22 个字</b>，每字 <b>5 张</b>。字为：<br>
+    <span class="red">上 大 人 可 知 礼 三 五 七</span>（<span class="red">红字</span>）＋ 孔 乙 己 化 千 十 土 八 九 子 二 四 六（黑字）。<br>
+    其中 <span class="jing">乙、三、五、七、九</span> 为「<span class="jing">经/精</span>」字，成坎统翻倍计胡。</p>
+
+    <h2>组牌（每组算一个面子）</h2>
+    <p><b>句子</b>：<span class="red">上大人</span>、孔乙己、化三千、七十土、八九子、<span class="red">可知礼</span>；以及数字连句「乙二三、二三四、三四五、四五六、五六七、六七八、七八九、八九十」。<br>
+    <b>坎</b>：三张同字；<b>统</b>：四张同字；<b>统上顶</b>：五张同字。</p>
+
+    <h2>算胡（胡数）</h2>
+    <table>
+      <tr><th>牌型</th><th>红字</th><th>黑字</th></tr>
+      <tr><td>坎（3 同）</td><td>4 胡</td><td>2 胡</td></tr>
+      <tr><td>统（4 同）</td><td>8 胡</td><td>4 胡</td></tr>
+      <tr><td>统上顶（5 同）</td><td>16 胡</td><td>8 胡</td></tr>
+      <tr><td>句子</td><td>红句(上大人/可知礼) 2 胡</td><td>普通句 1 胡</td></tr>
+    </table>
+    <p><span class="jing">经</span>字（乙三五七九）成坎/统/统上顶时，胡数 <b>×2</b>；红字或经字作「对」（将牌）另计 <b>2 胡</b>。胡牌需总胡数 ≥ <b>17 胡</b>（故俗称「十七个」）。</p>
+
+    <h2>胡牌（赢）</h2>
+    <p>手牌（含亮出的面子）凑成 <b>8 个面子 + 1 对（两张同字）</b>，且胡数 ≥ 17，即可 <b>自摸</b>或他人<b>点炮</b>胡牌。</p>
+
+    <h2>操作</h2>
+    <p>每轮摸 1 张打 1 张。别人打出与你手牌成对的字可「<b>碰</b>」（成坎）；若你有三张同字可「<b>招</b>」（成统，从牌面补摸 1 张）；凑够胡牌条件可「<b>胡</b>」。多人要牌时，按逆时针方向「下家优先」，胡牌优先于碰/招。</p>
+    <p><b>扎（暗杠）</b>：开局起手摸到 4 张同字，或<b>打牌中摸牌凑成 4 张同字</b>，都可「<b>扎</b>」亮成统，并从<b>牌底</b>补摸 1 张（末家先扎、二家次之、庄家最后；若有 5 张同字，只亮 4 张成统、余 1 张留手）。</p>
+    <p><b>手牌</b>：可直接<b>拖动</b>牌面排序，或用「一键整理」按字序排列；刚摸到的牌带绿色「新」标记。</p>
+    <p><b>难度</b>：简单（随机出牌、不吃碰招）、正常、困难（更精于凑高胡数面子）。</p>
+    <p style="opacity:.75">※ 各地「柳氏花牌」细节略有差异，本作采用通行简化规则（8 面子 + 1 对、17 胡门槛）。</p>
+  </div>
+</div>
+
+<div class="overlay" id="overlay">
+  <div class="dialog" id="dialog"></div>
+</div>
+
+<script>
+"use strict";
+
+/* ================= 牌张与规则常量 ================= */
+const CHARS = ['上','大','人','孔','乙','己','化','三','千','七','十','土','八','九','子','可','知','礼','二','四','五','六'];
+const CHARIDX = {}; CHARS.forEach((c,i)=>CHARIDX[c]=i);
+
+// 6 个固定句子
+const PHRASES = [
+  ['上','大','人'],['孔','乙','己'],['化','三','千'],['七','十','土'],['八','九','子'],['可','知','礼']
+];
+// 数字连句（乙当作“一”）
+const NUMSEQ = ['乙','二','三','四','五','六','七','八','九','十'];
+
+const RED_SET = new Set(['上','大','人','可','知','礼','三','五','七']);
+const JING_SET = new Set(['乙','三','五','七','九']);
+function REDP(c){ return RED_SET.has(c); }
+function JINGP(c){ return JING_SET.has(c); }
+
+// 全部合法“句子”（含数字连句）
+const SENTENCES = [];
+for(const p of PHRASES) SENTENCES.push(p.slice());
+for(let i=0;i+2<NUMSEQ.length;i++) SENTENCES.push(NUMSEQ.slice(i,i+3));
+const SENTENCE_IDX = SENTENCES.map(s=>s.map(c=>CHARIDX[c]));
+const SENTENCE_HU = SENTENCES.map(s=>s.every(c=>REDP(c))?2:1);
+
+// 坎/统/统上顶 每字胡数（红/黑 × 经翻倍）
+const TRIPLE_HU = {};
+for(const c of CHARS){
+  const red = REDP(c), jing = JINGP(c);
+  const k = jing?2:1;
+  TRIPLE_HU[c] = { 3:(red?4:2)*k, 4:(red?8:4)*k, 5:(red?16:8)*k };
+}
+// 将牌（对）：红字或经字对计 2 胡
+const PAIR_HU = CHARS.map(c=>(REDP(c)||JINGP(c))?2:0);
+
+function baseValue(c){ if(REDP(c)) return 3; if(JINGP(c)) return 2; return 1; }
+
+const WIN_HU = 17;          // 胡牌门槛
+const MELD_TOTAL = 8;       // 赢牌：8 面子 + 1 对
+const HAND_SIZE = 25;
+
+/* ================= 游戏状态 ================= */
+let deck = [];
+let players = [];
+let state = { phase:'idle', turn:0, discard:null, lastDiscarder:null,
+              pendingClaims:[], claimCard:null, claimDiscarder:null, claimAction:null,
+              winner:null, winCard:null, winHu:0, winSelf:false,
+              handMarks:[], zhaQueue:[], zhaItem:null, zhaKind:null };
+let difficulty = 'normal';
+
+const NAMES = ['你（玩家）','人机 · 下家','人机 · 上家'];
+
+function newPlayer(i){
+  return { i, human:i===0, name:NAMES[i], hand:[], melds:[] };
+}
+
+function shuffle(a){
+  for(let i=a.length-1;i>0;i--){
+    const j = Math.floor(Math.random()*(i+1));
+    [a[i],a[j]] = [a[j],a[i]];
+  }
+  return a;
+}
+function buildDeck(){
+  const d=[];
+  for(const c of CHARS) for(let k=0;k<5;k++) d.push(c);
+  return shuffle(d);
+}
+
+function countsOf(hand){
+  const cnt = new Array(22).fill(0);
+  for(const c of hand) cnt[CHARIDX[c]]++;
+  return cnt;
+}
+function countInHand(hand,c){ return hand.reduce((n,x)=>n+(x===c?1:0),0); }
+function removeN(hand,c,n){
+  let r=n;
+  for(let i=hand.length-1;i>=0 && r>0;i--){ if(hand[i]===c){ hand.splice(i,1); r--; } }
+}
+
+/* ================= 组牌 / 胡数计算 ================= */
+// 对某字，列出所有可拆出的面子（坎/统/统上顶/句子）
+function listMelds(i, cnt){
+  const res=[];
+  if(cnt[i]>=3) res.push({cards:[i,i,i], hu:TRIPLE_HU[CHARS[i]][3], type:'坎'});
+  if(cnt[i]>=4) res.push({cards:[i,i,i,i], hu:TRIPLE_HU[CHARS[i]][4], type:'统'});
+  if(cnt[i]>=5) res.push({cards:[i,i,i,i,i], hu:TRIPLE_HU[CHARS[i]][5], type:'统上顶'});
+  for(let s=0;s<SENTENCE_IDX.length;s++){
+    const sidx = SENTENCE_IDX[s];
+    if(sidx.includes(i) && sidx.every(j=>cnt[j]>0)){
+      res.push({cards:sidx, hu:SENTENCE_HU[s], type:'句子'});
+    }
+  }
+  return res;
+}
+
+// 将 cnt 拆成 meldsLeft 个面子 + pairsLeft 对 + singlesLeft 单，返回最大胡数；不可能返回 -1
+function bestHu(cnt, meldsLeft, pairsLeft, singlesLeft, memo){
+  const key = cnt.join(',')+'|'+meldsLeft+','+pairsLeft+','+singlesLeft;
+  if(memo.has(key)) return memo.get(key);
+
+  if(meldsLeft===0 && pairsLeft===0 && singlesLeft===0){
+    for(const v of cnt) if(v>0){ memo.set(key,-1); return -1; }
+    memo.set(key,0); return 0;
+  }
+
+  let i=-1;
+  for(let k=0;k<22;k++){ if(cnt[k]>0){ i=k; break; } }
+  if(i<0){ memo.set(key,-1); return -1; }
+
+  let best=-1;
+
+  if(singlesLeft>0){
+    cnt[i]--;
+    const r = bestHu(cnt, meldsLeft, pairsLeft, singlesLeft-1, memo);
+    cnt[i]++;
+    if(r>=0 && r>best) best=r;
+  }
+  if(pairsLeft>0 && cnt[i]>=2){
+    cnt[i]-=2;
+    const r = bestHu(cnt, meldsLeft, pairsLeft-1, singlesLeft, memo);
+    cnt[i]+=2;
+    if(r>=0 && r+PAIR_HU[i]>best) best=r+PAIR_HU[i];
+  }
+  if(meldsLeft>0){
+    for(const m of listMelds(i, cnt)){
+      for(const j of m.cards) cnt[j]--;
+      const r = bestHu(cnt, meldsLeft-1, pairsLeft, singlesLeft, memo);
+      for(const j of m.cards) cnt[j]++;
+      if(r>=0 && r+m.hu>best) best=r+m.hu;
+    }
+  }
+  memo.set(key,best);
+  return best;
+}
+
+function exposedHu(p){ return p.melds.reduce((s,m)=>s+m.hu,0); }
+
+// 玩家 p 加上一张额外牌（extra 可为 null=已在其手）能否胡；返回总胡数或 -1
+function playerHuWith(p, extra){
+  const cnt = countsOf(p.hand);
+  if(extra!=null) cnt[CHARIDX[extra]]++;
+  const need = MELD_TOTAL - p.melds.length;
+  if(need<0) return -1;
+  const r = bestHu(cnt, need, 1, 0, new Map());
+  if(r<0) return -1;
+  return r + exposedHu(p);
+}
+function playerHu(p){ return playerHuWith(p, null); }
+function canWin(p, extra){ return playerHuWith(p, extra) >= WIN_HU; }
+
+/* ================= AI 评估（尽量凑 8 面子 + 1 对，其次追求胡数） ================= */
+const MELD_BONUS = 60, PAIR_BONUS = 25;
+
+function evalRec(cnt, usedPair, memo, huW){
+  if(huW===undefined) huW=1;
+  const key = cnt.join(',')+'|'+(usedPair?1:0);
+  if(memo.has(key)) return memo.get(key);
+  let i=-1;
+  for(let k=0;k<22;k++){ if(cnt[k]>0){ i=k; break; } }
+  if(i<0){ memo.set(key,0); return 0; }
+
+  let best = -Infinity;
+  // 当作散牌丢弃（无收益）
+  cnt[i]--;
+  best = Math.max(best, evalRec(cnt, usedPair, memo, huW));
+  cnt[i]++;
+  // 留一个对（将牌）
+  if(!usedPair && cnt[i]>=2){
+    cnt[i]-=2;
+    best = Math.max(best, PAIR_BONUS + evalRec(cnt, true, memo, huW));
+    cnt[i]+=2;
+  }
+  // 凑一个面子（越多的面子越接近胡牌）
+  for(const m of listMelds(i, cnt)){
+    for(const j of m.cards) cnt[j]--;
+    best = Math.max(best, MELD_BONUS + m.hu*huW + evalRec(cnt, usedPair, memo, huW));
+    for(const j of m.cards) cnt[j]++;
+  }
+  memo.set(key,best);
+  return best;
+}
+
+function chooseDiscard(hand){
+  // 简单：随机出牌
+  if(difficulty==='easy') return Math.floor(Math.random()*hand.length);
+  // 困难：更看重面子胡数
+  const huW = difficulty==='hard' ? 1.6 : 1.0;
+  const memo = new Map();
+  const cnt = countsOf(hand);
+  let bestIdx=0, bestVal=-Infinity, bestTie=-Infinity;
+  for(let idx=0;idx<hand.length;idx++){
+    const c = hand[idx], ci = CHARIDX[c];
+    cnt[ci]--;
+    const val = evalRec(cnt, false, memo, huW);
+    cnt[ci]++;
+    const tie = -baseValue(c);   // 评估相同时，优先丢价值低的牌
+    if(val>bestVal || (val===bestVal && tie>bestTie)){
+      bestVal=val; bestTie=tie; bestIdx=idx;
+    }
+  }
+  return bestIdx;
+}
+
+/* ================= 难度 / 方向切换 / 手牌整理 / 开局扎牌 ================= */
+function setDifficulty(d){ difficulty = d; render(); }
+
+// —— 竖屏 / 横屏切换（右上角）——
+let orient = 'portrait';
+function setOrient(o){
+  orient = o;
+  document.body.classList.toggle('mode-portrait', o==='portrait');
+  document.body.classList.toggle('mode-landscape', o==='landscape');
+  const p=document.getElementById('orientP'), l=document.getElementById('orientL');
+  if(p) p.classList.toggle('active', o==='portrait');
+  if(l) l.classList.toggle('active', o==='landscape');
+}
+
+// —— 玩家手牌（含“新摸”标记）——
+function clearMarks(){ if(state.handMarks) state.handMarks.fill(false); }
+function humanDraw(c){ players[0].hand.push(c); state.handMarks.push(true); }
+function humanDiscardAt(i){ players[0].hand.splice(i,1); state.handMarks.splice(i,1); }
+function humanRemoveChar(c,n){
+  let r=n;
+  for(let i=players[0].hand.length-1;i>=0 && r>0;i--){
+    if(players[0].hand[i]===c){ players[0].hand.splice(i,1); state.handMarks.splice(i,1); r--; }
+  }
+}
+function humanMove(from,to){
+  if(from===to) return;
+  const hand=players[0].hand, marks=state.handMarks;
+  const c=hand.splice(from,1)[0], mk=marks.splice(from,1)[0];
+  hand.splice(to,0,c); marks.splice(to,0,mk);
+}
+function sortHand(){
+  if(!players[0] || !state.handMarks) return;
+  const z=players[0].hand.map((c,i)=>[c,state.handMarks[i]]);
+  z.sort((a,b)=>CHARIDX[a[0]]-CHARIDX[b[0]]);
+  players[0].hand=z.map(x=>x[0]);
+  state.handMarks=z.map(x=>x[1]);
+  render();
+}
+let dragFrom=-1;
+function onDragStart(e,i){ dragFrom=i; e.dataTransfer.effectAllowed='move'; try{ e.dataTransfer.setData('text/plain', String(i)); }catch(_){} }
+function onDragOver(e){ e.preventDefault(); e.dataTransfer.dropEffect='move'; }
+function onDrop(e,i){ e.preventDefault(); if(dragFrom>=0 && dragFrom!==i) humanMove(dragFrom,i); dragFrom=-1; render(); }
+function onDragEnd(){ dragFrom=-1; }
+
+// —— 触摸拖拽（手机端，HTML5 拖拽在触摸下无效）——
+let touchDrag=null, suppressClick=false;
+function onTouchStart(e,i){
+  const t=e.touches[0];
+  touchDrag={from:i,cur:i,moved:false,startX:t.clientX,startY:t.clientY};
+}
+function onTouchMove(e){
+  if(!touchDrag) return;
+  const t=e.touches[0];
+  const dx=t.clientX-touchDrag.startX, dy=t.clientY-touchDrag.startY;
+  if(!touchDrag.moved){
+    if(Math.abs(dx)<12 && Math.abs(dy)<12) return;
+    if(Math.abs(dy)>Math.abs(dx)*1.2){ touchDrag=null; return; }  // 纵向滑动视为滚动，放弃拖拽
+    touchDrag.moved=true;
+  }
+  if(e.cancelable) e.preventDefault();
+  const el=document.elementFromPoint(t.clientX,t.clientY);
+  const cardEl=el && el.closest ? el.closest('#myHand .card[data-idx]') : null;
+  if(cardEl){
+    const to=parseInt(cardEl.dataset.idx,10);
+    if(to!==touchDrag.cur){ setCardDragHighlight(touchDrag.cur,false); touchDrag.cur=to; setCardDragHighlight(to,true); }
+  }
+}
+function onTouchEnd(){
+  if(touchDrag){
+    const d=touchDrag;
+    setCardDragHighlight(d.cur,false);
+    touchDrag=null;
+    if(d.moved && d.cur!==d.from){
+      humanMove(d.from,d.cur);
+      suppressClick=true; setTimeout(()=>{suppressClick=false;},400);
+      render();
+    }
+  }
+}
+function setCardDragHighlight(idx,on){
+  const cards=document.querySelectorAll('#myHand .card[data-idx]');
+  if(cards[idx]) cards[idx].classList.toggle('dragover',on);
+}
+
+// —— 扎牌（暗杠）：开局起手 4 张同字，或打牌中摸牌凑成 4 张同字，都可扎 ——
+function drawBottom(){ return deck.length ? deck.shift() : null; }
+function findZhaChars(hand){
+  const cnt=countsOf(hand), res=[];
+  for(let i=0;i<22;i++) if(cnt[i]>=4) res.push({card:CHARS[i], count:cnt[i]});
+  return res;
+}
+function buildZhaQueue(){
+  const q=[];
+  for(const p of [2,1,0]){
+    for(const z of findZhaChars(players[p].hand)) q.push({p, card:z.card, count:z.count});
+  }
+  return q;
+}
+function doZha(p,card,count){
+  const player=players[p];
+  // 扎：亮 4 张成「统」（若有 5 张，只亮 4 张、余 1 张留手）
+  const cards=new Array(4).fill(card);
+  if(p===0) humanRemoveChar(card,4); else removeN(player.hand,card,4);
+  player.melds.push({type:'统', cards, hu:TRIPLE_HU[card][4]});
+  const nc=drawBottom();
+  if(nc!=null){
+    if(p===0) humanDraw(nc); else { player.hand.push(nc); player.hand.sort((a,b)=>CHARIDX[a]-CHARIDX[b]); }
+  }
+  log(`${NAMES[p]} 扎牌：亮出「${card}」统（${TRIPLE_HU[card][4]}胡），补摸一张。`);
+}
+function processZha(){
+  const q=state.zhaQueue;
+  if(q.length===0){ state.phase='idle'; beginTurn(0); return; }
+  const item=q[0];
+  if(item.p===0){
+    state.phase='zha'; state.zhaItem=item; state.zhaKind='deal'; render();
+  } else {
+    q.shift(); doZha(item.p,item.card,item.count); processZha();
+  }
+}
+function humanDecideAfterDraw(){
+  // 玩家摸牌后的决策：自摸胡 > 扎 > 出牌
+  if(canWin(players[0])){
+    state.phase='selfwin';
+    setStatus('你可以自摸胡牌！');
+    render();
+    return;
+  }
+  const zs = findZhaChars(players[0].hand);
+  if(zs.length>0){
+    state.phase='zha';
+    state.zhaItem={p:0, card:zs[0].card, count:zs[0].count};
+    state.zhaKind='draw';
+    setStatus(`你手上有 ${zs[0].count} 张「${zs[0].card}」，可以扎！`);
+    render();
+    return;
+  }
+  state.phase='mydiscard';
+  setStatus('轮到你出牌，请点击一张手牌打出。');
+  render();
+}
+function humanZha(){
+  const item=state.zhaItem; state.zhaItem=null;
+  const kind=state.zhaKind;
+  doZha(0, item.card, item.count);
+  if(kind==='deal'){ state.zhaQueue.shift(); processZha(); }
+  else { humanDecideAfterDraw(); }
+}
+function humanPassZha(){
+  state.zhaItem=null;
+  const kind=state.zhaKind;
+  if(kind==='deal'){ state.zhaQueue.shift(); processZha(); }
+  else {
+    state.phase='mydiscard';
+    setStatus('轮到你出牌，请点击一张手牌打出。');
+    render();
+  }
+}
+
+// —— 难度相关的 AI 决策 ——
+function aiWantsHu(p){ if(p===0) return true; return difficulty!=='easy'; }
+function aiWantsClaim(p){ if(p===0) return true; return difficulty!=='easy'; }
+function renderDifficulty(){
+  ['easy','normal','hard'].forEach(d=>{
+    const b=document.getElementById('diff'+d);
+    if(b) b.classList.toggle('active', difficulty===d);
+  });
+}
+
+/* ================= 流程 ================= */
+function startGame(){
+  deck = buildDeck();
+  players = [newPlayer(0), newPlayer(1), newPlayer(2)];
+  for(let k=0;k<HAND_SIZE;k++){
+    for(const p of players) p.hand.push(deck.pop());
+  }
+  // 手牌排序（按字序）便于阅读
+  for(const p of players) p.hand.sort((a,b)=>CHARIDX[a]-CHARIDX[b]);
+
+  state = { phase:'idle', turn:-1, discard:null, lastDiscarder:null,
+            pendingClaims:[], claimCard:null, claimDiscarder:null, claimAction:null,
+            winner:null, winCard:null, winHu:0, winSelf:false,
+            handMarks:new Array(HAND_SIZE).fill(false), zhaQueue:[], zhaItem:null, zhaKind:null };
+
+  clearLog();
+  const diffName = difficulty==='easy'?'简单':difficulty==='hard'?'困难':'正常';
+  log(`新一局开始（难度：${diffName}），每人 ${HAND_SIZE} 张牌。`);
+  log('红字（上大人可知礼三五七）与经字（乙三五七九）胡数更高，凑足 17 胡、8 面子+1 对即可胡。');
+  render();
+  // 开局请扎（末家→二家→庄家）
+  state.zhaQueue = buildZhaQueue();
+  processZha();
+}
+
+function drawCard(){ return deck.length?deck.pop():null; }
+
+function beginTurn(p){
+  state.turn = p; state.phase='idle';
+  if(p===0){
+    const c = drawCard();
+    if(c===null){ drawGame(); return; }
+    clearMarks();
+    humanDraw(c);
+    humanDecideAfterDraw();
+  } else {
+    aiTurn(p);
+  }
+}
+
+function aiTurn(p){
+  render();
+  setTimeout(()=>{
+    const c = drawCard();
+    if(c===null){ drawGame(); return; }
+    players[p].hand.push(c);
+    players[p].hand.sort((a,b)=>CHARIDX[a]-CHARIDX[b]);
+    render();
+    setTimeout(()=>{
+      if(canWin(players[p])){
+        log(`${NAMES[p]} 自摸胡牌！`);
+        win(p, null);
+      } else {
+        aiMaybeZha(p);
+      }
+    }, 480);
+  }, 520);
+}
+function aiMaybeZha(p){
+  const zs = findZhaChars(players[p].hand);
+  if(zs.length>0){
+    doZha(p, zs[0].card, zs[0].count);
+    render();
+    setTimeout(()=>{
+      if(canWin(players[p])){
+        log(`${NAMES[p]} 补摸后自摸胡牌！`);
+        win(p, null);
+      } else {
+        aiMaybeZha(p);
+      }
+    }, 480);
+  } else {
+    aiDiscard(p);
+  }
+}
+
+function aiDiscard(p){
+  setTimeout(()=>{
+    const idx = chooseDiscard(players[p].hand);
+    const c = players[p].hand.splice(idx,1)[0];
+    log(`${NAMES[p]} 打出 <b>${c}</b>。`);
+    afterDiscard(p, c);
+  }, 520);
+}
+
+function humanDiscard(idx){
+  if(suppressClick) return;
+  if(state.phase!=='mydiscard') return;
+  const c = players[0].hand[idx];
+  humanDiscardAt(idx);
+  clearMarks();
+  state.phase='idle';
+  log(`你打出 <b>${c}</b>。`);
+  afterDiscard(0, c);
+}
+
+function afterDiscard(discarder, card){
+  state.discard = card; state.lastDiscarder = discarder;
+  render();
+  resolveClaims(discarder, card);
+}
+
+function resolveClaims(discarder, card){
+  const order = [(discarder+1)%3, (discarder+2)%3];
+  const hu=[], meld=[];
+  for(const p of order){
+    if(canWin(players[p], card) && aiWantsHu(p)) hu.push({p, action:'胡'});
+  }
+  if(hu.length){ processClaimants(hu, card, discarder); return; }
+  for(const p of order){
+    const n = countInHand(players[p].hand, card);
+    if(!aiWantsClaim(p)) continue;
+    if(n>=3) meld.push({p, action:'招'});
+    else if(n>=2) meld.push({p, action:'碰'});
+  }
+  if(meld.length){ processClaimants(meld, card, discarder); return; }
+  nextTurn(discarder);
+}
+
+function processClaimants(list, card, discarder){
+  if(list.length===0){ nextTurn(discarder); return; }
+  const c = list.shift();
+  state.pendingClaims = list;
+  state.claimCard = card;
+  state.claimDiscarder = discarder;
+  state.claimAction = c.action;
+
+  if(c.p===0){
+    state.phase='claim';
+    const a = c.action;
+    setStatus(`上家打出 <b>${card}</b>，你可以「${a}」！`);
+    render();
+  } else {
+    executeClaim(c.p, c.action, card);
+  }
+}
+
+function executeClaim(p, action, card){
+  const player = players[p];
+  if(action==='胡'){
+    log(`${NAMES[p]} 胡牌（点炮「${card}」）！`);
+    win(p, card);
+    return;
+  }
+  state.discard = null; state.lastDiscarder = null;
+  if(p===0) clearMarks();
+  if(action==='碰'){
+    if(p===0) humanRemoveChar(card, 2); else removeN(player.hand, card, 2);
+    player.melds.push({type:'坎', cards:[card,card,card], hu:TRIPLE_HU[card][3]});
+    log(`${NAMES[p]} 碰「${card}」，亮出坎。`);
+  } else if(action==='招'){
+    if(p===0) humanRemoveChar(card, 3); else removeN(player.hand, card, 3);
+    player.melds.push({type:'统', cards:[card,card,card,card], hu:TRIPLE_HU[card][4]});
+    const nc = drawCard();
+    if(nc!=null){
+      if(p===0) humanDraw(nc); else { player.hand.push(nc); player.hand.sort((a,b)=>CHARIDX[a]-CHARIDX[b]); }
+    }
+    log(`${NAMES[p]} 招「${card}」，亮出统，补摸一张。`);
+  }
+  state.turn = p;
+  render();
+  if(p===0){
+    state.phase='mydiscard';
+    setStatus('亮牌后请打出一张。');
+    render();
+  } else {
+    aiDiscard(p);
+  }
+}
+
+function humanClaim(){
+  const action = state.claimAction;
+  const card = state.claimCard;
+  state.pendingClaims=[]; state.claimAction=null; state.phase='idle';
+  executeClaim(0, action, card);
+}
+function humanPassClaim(){
+  const list = state.pendingClaims;
+  const card = state.claimCard;
+  const d = state.claimDiscarder;
+  state.pendingClaims=[]; state.claimCard=null; state.claimDiscarder=null; state.claimAction=null;
+  state.phase='idle';
+  processClaimants(list, card, d);
+}
+function humanSelfHu(){
+  win(0, null);
+}
+function humanContinue(){
+  state.phase='mydiscard';
+  setStatus('轮到你出牌，请点击一张手牌打出。');
+  render();
+}
+
+function nextTurn(afterPlayer){
+  state.discard=null; state.lastDiscarder=null;
+  const p = (afterPlayer+1)%3;
+  beginTurn(p);
+}
+
+function win(p, card){
+  state.phase='over';
+  state.winner=p; state.winCard=card;
+  state.winHu = card==null ? playerHu(players[p]) : playerHuWith(players[p], card);
+  state.winSelf = card==null;
+  render();
+  showResult();
+}
+
+function drawGame(){
+  state.phase='over'; state.winner=null;
+  render();
+  showDialog('流局', `牌山摸完，无人胡牌。本局平局。`, null);
+}
+
+/* ================= 渲染 ================= */
+function cardHTML(c, opts={}){
+  if(opts.back) return `<div class="card back ${opts.small?'small':''}"></div>`;
+  const red = REDP(c), jing = JINGP(c);
+  const sz = opts.tiny?'tiny':(opts.small?'small':'');
+  const cl = opts.clickable?' clickable':'';
+  return `<div class="card ${red?'red':'black'} ${jing?'jing':''} ${sz}${cl}" ${opts.onclick?`onclick="${opts.onclick}"`:''}>${c}${jing?'<i class="jing-badge">精</i>':''}</div>`;
+}
+function meldHTML(m){
+  const cards = m.cards.map(c=>cardHTML(c,{small:true})).join('');
+  return `<div class="meld"><div class="cards">${cards}</div><div class="lbl">${m.type} · ${m.hu}胡</div></div>`;
+}
+
+function render(){
+  // 牌山
+  document.getElementById('deckCount').textContent = deck.length;
+  document.getElementById('drawPile').innerHTML = deck.length>0 ? cardHTML('', {back:true}) : '';
+
+  // 弃牌
+  document.getElementById('discardSlot').innerHTML = state.discard ? cardHTML(state.discard) : '<span style="color:var(--dim);font-size:.8rem">—</span>';
+
+  // 座位（AI）
+  renderSeat(1);
+  renderSeat(2);
+
+  // 玩家
+  renderSeat(0);
+  const myHand = document.getElementById('myHand');
+  if(state && players[0]){
+    myHand.innerHTML = players[0].hand.map((c,i)=>{
+      const isNew = state.handMarks && state.handMarks[i];
+      const red = REDP(c), jing = JINGP(c);
+      const clickable = state.phase==='mydiscard' ? ' clickable' : '';
+      const onClick = state.phase==='mydiscard' ? `onclick="humanDiscard(${i})"` : '';
+      const badge = (jing?'<i class="jing-badge">精</i>':'') + (isNew?'<i class="new-badge">新</i>':'');
+      return `<div class="card ${red?'red':'black'} ${jing?'jing':''}${clickable}${isNew?' new':''} draggable" draggable="true" data-idx="${i}" ${onClick}
+        ondragstart="onDragStart(event,${i})" ondragover="onDragOver(event)" ondrop="onDrop(event,${i})" ondragend="onDragEnd()"
+        ontouchstart="onTouchStart(event,${i})" ontouchmove="onTouchMove(event)" ontouchend="onTouchEnd(event)" ontouchcancel="onTouchEnd(event)">${c}${badge}</div>`;
+    }).join('');
+  } else {
+    myHand.innerHTML='';
+  }
+
+  // 状态与操作
+  const activeSeat = (state && state.phase!=='over') ? `seat${state.turn}` : null;
+  ['seat0','seat1','seat2'].forEach(id=>{
+    document.getElementById(id).classList.toggle('active', id===activeSeat);
+  });
+
+  renderDifficulty();
+  renderActions();
+}
+
+function renderSeat(p){
+  const el = document.getElementById('seat'+p);
+  if(!players[p]){ el.innerHTML=''; return; }
+  const player = players[p];
+  let melds = player.melds.map(meldHTML).join('');
+  let count = '';
+  if(!player.human){
+    count = `<div class="handcount">${Array.from({length:Math.min(player.hand.length,30)}).map(()=>cardHTML('',{back:true})).join('')}</div>`;
+    if(player.hand.length>30) count += `<span class="info">…共${player.hand.length}张</span>`;
+  }
+  const hu = exposedHu(player);
+  el.innerHTML = `
+    <div class="name">${player.name}</div>
+    ${(state && state.turn===p && state.phase!=='over')?'<span class="turnmark">出牌中</span>':''}
+    <div class="info">手牌 ${player.hand.length} 张 · 亮牌 ${hu} 胡</div>
+    <div class="melds">${melds}</div>
+    ${count}
+  `;
+}
+
+function renderActions(){
+  const box = document.getElementById('actions');
+  if(!state){ box.innerHTML=''; return; }
+  if(state.phase==='selfwin'){
+    box.innerHTML = `<button class="btn win" onclick="humanSelfHu()">自摸 胡牌</button>
+                     <button class="btn pass" onclick="humanContinue()">继续打</button>`;
+  } else if(state.phase==='claim'){
+    const a = state.claimAction;
+    box.innerHTML = `<button class="btn win" onclick="humanClaim()">${a}</button>
+                     <button class="btn pass" onclick="humanPassClaim()">过</button>`;
+  } else if(state.phase==='zha'){
+    const item = state.zhaItem;
+    const label = state.zhaKind==='deal' ? '开局请扎' : '可以扎（暗杠）';
+    box.innerHTML = `<span style="color:var(--gold)">${label}：你摸到 ${item.count} 张「${item.card}」</span>
+                     <button class="btn win" onclick="humanZha()">扎（亮4张成统·补1张）</button>
+                     <button class="btn pass" onclick="humanPassZha()">不扎</button>`;
+  } else if(state.phase==='over'){
+    box.innerHTML = `<button class="btn" onclick="startGame()">再来一局</button>`;
+  } else {
+    box.innerHTML = '';
+  }
+}
+
+function setStatus(html){ document.getElementById('status').innerHTML = html; }
+
+function clearLog(){ document.getElementById('log').innerHTML=''; }
+function log(msg){
+  const el = document.getElementById('log');
+  const d = document.createElement('div');
+  d.innerHTML = msg;
+  el.appendChild(d);
+  el.scrollTop = el.scrollHeight;
+}
+
+function toggleRules(){
+  const r = document.getElementById('rules');
+  r.style.display = r.style.display==='none' ? 'block' : 'none';
+}
+
+function showResult(){
+  const p = players[state.winner];
+  const self = state.winSelf;
+  const tag = self ? '自摸' : `点炮「${state.winCard}」`;
+  showDialog(
+    `${p.name} 胡牌！`,
+    `<div class="sub">${tag}</div>
+     <div class="hu">胡数 ${state.winHu} 胡${state.winHu>=17+5?'（每 +5 胡为一坡）':''}</div>`,
+    p
+  );
+}
+function showDialog(title, body, winner){
+  const ov = document.getElementById('overlay');
+  const dlg = document.getElementById('dialog');
+  let melds = '';
+  if(winner){
+    const shown = [];
+    for(const m of winner.melds) for(const c of m.cards) shown.push(cardHTML(c,{small:true}));
+    for(const c of winner.hand) shown.push(cardHTML(c,{small:true}));
+    if(state.winCard) shown.push(cardHTML(state.winCard,{small:true}));
+    melds = `<div class="win-cards">${shown.join('')}</div>`;
+  }
+  dlg.innerHTML = `<div class="big">${title}</div>${body}${melds}<button class="btn" onclick="hideDialog();startGame()">再来一局</button>`;
+  ov.classList.add('show');
+}
+function hideDialog(){ document.getElementById('overlay').classList.remove('show'); }
+
+/* ================= 启动 ================= */
+render();
+</script>
+</body>
+</html>
